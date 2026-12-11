@@ -43,9 +43,9 @@ const churchConfig = {
   },
 
   pastor: {
-    name: "Pastor's Name",
+    name: "Omotehinse Andrew Adekunle",
     title: "Senior Pastor",
-    photoPath: "",
+    photoPath: "/pastor.jpg",
   },
 
   theme: {
