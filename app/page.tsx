@@ -93,6 +93,50 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* MEET OUR PASTOR */}
+      <section className="grid sm:grid-cols-[14rem_1fr] gap-8 items-center">
+        <div className="relative w-48 sm:w-56 mx-auto sm:mx-0">
+          <div
+            className="absolute inset-0 translate-x-3 translate-y-3 rounded-sm"
+            style={{ border: `2px solid ${churchConfig.theme.secondaryColor}` }}
+            aria-hidden="true"
+          />
+          {churchConfig.pastor.photoPath ? (
+            <img
+              src={churchConfig.pastor.photoPath}
+              alt={`${churchConfig.pastor.name}, ${churchConfig.pastor.title}`}
+              className="relative w-full aspect-[3/4] object-cover object-top rounded-sm"
+            />
+          ) : (
+            <div
+              className="relative w-full aspect-[3/4] rounded-sm flex items-center justify-center text-white font-serif text-4xl"
+              style={{ backgroundColor: churchConfig.theme.primaryColor }}
+            >
+              {churchConfig.pastor.name
+                .split(" ")
+                .map((w) => w[0])
+                .join("")}
+            </div>
+          )}
+        </div>
+        <div className="text-center sm:text-left">
+          <h2 className="text-3xl">{churchConfig.pastor.name}</h2>
+          <p
+            className="font-medium mt-1"
+            style={{ color: churchConfig.theme.secondaryColor }}
+          >
+            {churchConfig.pastor.title}, {churchConfig.shortName}
+          </p>
+          <p className="text-gray-700 mt-4 text-lg leading-relaxed max-w-md mx-auto sm:mx-0">
+            Leading {churchConfig.shortName} in Akure since its inauguration
+            in 1995.
+          </p>
+          <Link href="/about" className="text-sm underline mt-4 inline-block">
+            Read our story
+          </Link>
+        </div>
+      </section>
+
       {/* SERMON SPOTLIGHT */}
       <section>
         <h2 className="text-2xl mb-4">Latest Sermon</h2>
@@ -109,36 +153,6 @@ export default function HomePage() {
         <Link href="/events" className="text-sm underline mt-2 inline-block">
           View all events
         </Link>
-      </section>
-
-      {/* PASTOR SPOTLIGHT */}
-      <section className="flex items-center gap-6 border-t pt-12">
-        <div
-          className="w-24 h-24 rounded-full flex items-center justify-center text-white font-serif text-2xl shrink-0 overflow-hidden"
-          style={{ backgroundColor: churchConfig.theme.primaryColor }}
-        >
-          {churchConfig.pastor.photoPath ? (
-            <img
-              src={churchConfig.pastor.photoPath}
-              alt={churchConfig.pastor.name}
-              className="w-24 h-24 object-cover"
-            />
-          ) : (
-            churchConfig.pastor.name
-              .split(" ")
-              .map((w) => w[0])
-              .join("")
-          )}
-        </div>
-        <div>
-          <p className="font-serif text-xl">{churchConfig.pastor.name}</p>
-          <p
-            className="text-sm font-medium"
-            style={{ color: churchConfig.theme.secondaryColor }}
-          >
-            {churchConfig.pastor.title}
-          </p>
-        </div>
       </section>
 
       {/* ANNOUNCEMENTS */}
