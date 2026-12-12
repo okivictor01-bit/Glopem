@@ -26,7 +26,7 @@ export default function Footer() {
         <img
           src={churchConfig.logoPath}
           alt={`${churchConfig.shortName} logo`}
-          className="h-12 w-auto"
+          className="h-12 w-auto self-start"
         />
         <p className="font-serif text-white text-base">{churchConfig.name}</p>
         <p>{churchConfig.address}</p>
