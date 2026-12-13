@@ -12,10 +12,12 @@ export default function AdminContentPage() {
   const [description, setDescription] = useState("");
   const [mediaUrl, setMediaUrl] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [eventEndDate, setEventEndDate] = useState("");
   const [location, setLocation] = useState("");
   const [speaker, setSpeaker] = useState("");
   const [items, setItems] = useState<any[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   async function loadItems() {
     const { data } = await supabase
@@ -31,20 +33,50 @@ export default function AdminContentPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await supabase.from("content_items").insert({
+    setError("");
+
+    if (type === "event") {
+      if (!eventDate) {
+        setError("Please choose when the event starts.");
+        return;
+      }
+      if (eventEndDate && new Date(eventEndDate) <= new Date(eventDate)) {
+        setError("The end must be after the start.");
+        return;
+      }
+    }
+
+    // datetime-local has no time zone; new Date() reads it as the browser's
+    // local time (Nigeria), and toISOString() stores it correctly.
+    const start =
+      type === "event" && eventDate ? new Date(eventDate).toISOString() : null;
+    const end =
+      type === "event" && eventEndDate
+        ? new Date(eventEndDate).toISOString()
+        : null;
+
+    const { error: insertError } = await supabase.from("content_items").insert({
       type,
       title,
       description,
       media_url: mediaUrl || null,
-      event_date: eventDate || null,
-      location: location || null,
+      event_date: start,
+      event_end_date: end,
+      location: type === "event" ? location || null : null,
       speaker: speaker || null,
       status: "published",
     });
+
+    if (insertError) {
+      setError(insertError.message);
+      return;
+    }
+
     setTitle("");
     setDescription("");
     setMediaUrl("");
     setEventDate("");
+    setEventEndDate("");
     setLocation("");
     setSpeaker("");
     loadItems();
@@ -106,12 +138,26 @@ export default function AdminContentPage() {
         )}
         {type === "event" && (
           <>
-            <input
-              className="border rounded px-3 py-2"
-              type="datetime-local"
-              value={eventDate}
-              onChange={(e) => setEventDate(e.target.value)}
-            />
+            <label className="grid gap-1 text-sm font-medium">
+              Starts (date and time)
+              <input
+                className="border rounded px-3 py-2 font-normal"
+                type="datetime-local"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                required
+              />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Ends (date and time, optional)
+              <input
+                className="border rounded px-3 py-2 font-normal"
+                type="datetime-local"
+                value={eventEndDate}
+                min={eventDate || undefined}
+                onChange={(e) => setEventEndDate(e.target.value)}
+              />
+            </label>
             <input
               className="border rounded px-3 py-2"
               placeholder="Location"
@@ -120,6 +166,7 @@ export default function AdminContentPage() {
             />
           </>
         )}
+        {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="bg-black text-white rounded px-4 py-2 font-medium">
           Publish
         </button>
