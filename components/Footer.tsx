@@ -23,11 +23,30 @@ export default function Footer() {
       style={{ backgroundColor: churchConfig.theme.primaryColor }}
     >
       <div className="max-w-5xl mx-auto px-4 flex flex-col gap-3 text-white/80">
-        <img
-          src={churchConfig.logoPath}
-          alt={`${churchConfig.shortName} logo`}
-          className="h-12 w-auto self-start"
-        />
+        <div
+          style={{
+            alignSelf: "flex-start",
+            width: "72px",
+            height: "72px",
+            background: "#fff",
+            borderRadius: "12px",
+            padding: "6px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <img
+            src={churchConfig.logoPath}
+            alt={`${churchConfig.shortName} logo`}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+            }}
+          />
+        </div>
+
         <p className="font-serif text-white text-base">{churchConfig.name}</p>
         <p>{churchConfig.address}</p>
 
@@ -53,7 +72,7 @@ export default function Footer() {
             })}
         </div>
 
-        <p className="text-white/50 text-xs mt-3">
+        <p className="text-white/50 text-xs mt-3 pr-20">
           © {new Date().getFullYear()} {churchConfig.name}. All rights reserved.
         </p>
       </div>
