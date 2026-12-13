@@ -12,9 +12,39 @@ interface ContentItem {
   description: string | null;
   media_url: string | null;
   event_date: string | null;
+  event_end_date: string | null;
   location: string | null;
   speaker: string | null;
   created_at: string;
+}
+
+const TZ = "Africa/Lagos";
+
+function formatEventWhen(startIso: string, endIso: string | null) {
+  const start = new Date(startIso);
+  const dateOpts: Intl.DateTimeFormatOptions = {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: TZ,
+  };
+  const timeOpts: Intl.DateTimeFormatOptions = {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: TZ,
+  };
+  const d = (x: Date) => x.toLocaleDateString("en-GB", dateOpts);
+  const t = (x: Date) => x.toLocaleTimeString("en-US", timeOpts);
+
+  if (!endIso) return `${d(start)}, ${t(start)}`;
+
+  const end = new Date(endIso);
+  if (d(start) === d(end)) {
+    return `${d(start)}, ${t(start)} – ${t(end)}`;
+  }
+  return `${d(start)}, ${t(start)} – ${d(end)}, ${t(end)}`;
 }
 
 export default function ContentList({
@@ -31,16 +61,35 @@ export default function ContentList({
     let isMounted = true;
 
     async function fetchItems() {
-      const { data, error } = await supabase
+      let query = supabase
         .from("content_items")
         .select("*")
         .eq("type", type)
-        .eq("status", "published")
-        .order("created_at", { ascending: false })
-        .limit(limit);
+        .eq("status", "published");
+
+      if (type === "event") {
+        // Fetch more, then drop finished events and sort soonest first.
+        query = query.order("event_date", { ascending: true, nullsFirst: false }).limit(100);
+      } else {
+        query = query.order("created_at", { ascending: false }).limit(limit);
+      }
+
+      const { data, error } = await query;
 
       if (isMounted) {
-        if (!error && data) setItems(data as ContentItem[]);
+        if (!error && data) {
+          let list = data as ContentItem[];
+          if (type === "event") {
+            const now = Date.now();
+            list = list
+              .filter((it) => {
+                const last = it.event_end_date ?? it.event_date;
+                return !last || new Date(last).getTime() >= now;
+              })
+              .slice(0, limit);
+          }
+          setItems(list);
+        }
         setLoading(false);
       }
     }
@@ -65,7 +114,7 @@ export default function ContentList({
           )}
           {item.event_date && (
             <p className="text-sm text-gray-500">
-              {new Date(item.event_date).toLocaleString()}
+              {formatEventWhen(item.event_date, item.event_end_date)}
             </p>
           )}
           {item.location && (
