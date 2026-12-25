@@ -34,6 +34,43 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* THEME FOR THE YEAR — Watch Word + Word of Faith */}
+      <section className="grid md:grid-cols-2 gap-5 -mt-8">
+        <div
+          className="bg-white rounded-sm p-7 shadow-sm"
+          style={{ borderTop: `4px solid ${churchConfig.theme.secondaryColor}` }}
+        >
+          <p
+            className="text-xs font-semibold tracking-[0.2em] uppercase"
+            style={{ color: churchConfig.theme.secondaryColor }}
+          >
+            Watch Word for {churchConfig.yearTheme.year}
+          </p>
+          <p className="font-serif text-xl mt-3">
+            <span style={{ color: churchConfig.theme.secondaryColor }}>✝ </span>
+            {churchConfig.yearTheme.watchWord.reference}
+          </p>
+          <p className="font-serif italic text-lg leading-relaxed text-gray-700 mt-3">
+            “{churchConfig.yearTheme.watchWord.text}”
+          </p>
+        </div>
+
+        <div
+          className="rounded-sm p-7 flex flex-col justify-center text-center md:text-left"
+          style={{ backgroundColor: churchConfig.theme.primaryColor }}
+        >
+          <p
+            className="text-xs font-semibold tracking-[0.2em] uppercase"
+            style={{ color: churchConfig.theme.secondaryColor }}
+          >
+            Word of Faith
+          </p>
+          <p className="font-serif text-2xl sm:text-3xl leading-snug text-white mt-4">
+            {churchConfig.yearTheme.wordOfFaith}
+          </p>
+        </div>
+      </section>
+
       {/* FIND YOUR WAY IN — divided list, not boxed cards */}
       <section>
         <h2 className="text-2xl mb-6">Find Your Way In</h2>
