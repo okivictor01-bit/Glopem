@@ -42,6 +42,16 @@ const churchConfig = {
     reference: "Hebrews 13:8",
   },
 
+  // Yearly theme shown near the top of the homepage. Update each year.
+  yearTheme: {
+    year: "2027",
+    watchWord: {
+      reference: "Psalms 27:6",
+      text: "And now shall mine head be lifted up above mine enemies round about me: therefore will I offer in his tabernacle sacrifices of joy; I will sing, yea, I will sing praises unto the LORD.",
+    },
+    wordOfFaith: "2027 my year of dominion and expansion.",
+  },
+
   pastor: {
     name: "Omotehinse Andrew Adekunle",
     title: "Senior Pastor",
