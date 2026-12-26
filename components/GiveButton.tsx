@@ -15,57 +15,86 @@ export default function GiveButton() {
   const [amount, setAmount] = useState("");
   const [email, setEmail] = useState("");
   const [donorName, setDonorName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
   function loadPaystackScript(): Promise<void> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (window.PaystackPop) return resolve();
       const script = document.createElement("script");
       script.src = "https://js.paystack.co/v1/inline.js";
       script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Could not load Paystack."));
       document.body.appendChild(script);
     });
   }
 
   async function handleGive(e: React.FormEvent) {
     e.preventDefault();
-    if (!amount || !email) return;
+    setError("");
+    setMessage("");
 
-    await loadPaystackScript();
+    const value = parseFloat(amount);
+    if (!email || !value || value < 100) {
+      setError("Please enter your email and an amount of at least ₦100.");
+      return;
+    }
 
-    const amountKobo = Math.round(parseFloat(amount) * 100);
-    const reference = `give_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const publicKey = process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY;
+    if (!publicKey) {
+      setError(
+        "Online giving isn't available right now. Please contact us on WhatsApp."
+      );
+      return;
+    }
 
-    // Record a pending donation row before opening checkout, so we have
-    // a record even if the user closes the popup without paying.
-    await supabase.from("donations").insert({
-      donor_name: donorName || null,
-      donor_email: email,
-      category,
-      amount: parseFloat(amount),
-      paystack_reference: reference,
-      status: "pending",
-    });
+    setBusy(true);
+    try {
+      await loadPaystackScript();
 
-    const handler = window.PaystackPop.setup({
-      key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY,
-      email,
-      amount: amountKobo,
-      ref: reference,
-      currency: "NGN",
-      metadata: { category, donor_name: donorName },
-      callback: function () {
-        // Do NOT mark the donation as successful here — this callback
-        // can be spoofed. The webhook (server-side) is the source of truth.
-        alert(
-          "Thank you! Your payment is being confirmed — you'll receive a receipt by email shortly."
-        );
-      },
-      onClose: function () {
-        // User closed the popup — the row stays 'pending', harmless.
-      },
-    });
+      const amountKobo = Math.round(value * 100);
+      const reference = `give_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    handler.openIframe();
+      // Record a pending donation before opening checkout. If this insert
+      // fails, payment still works: the webhook creates the record itself.
+      const { error: insertError } = await supabase.from("donations").insert({
+        donor_name: donorName || null,
+        donor_email: email,
+        category,
+        amount: value,
+        paystack_reference: reference,
+        status: "pending",
+      });
+      if (insertError) console.warn("Pending donation not saved:", insertError.message);
+
+      const handler = window.PaystackPop.setup({
+        key: publicKey,
+        email,
+        amount: amountKobo,
+        ref: reference,
+        currency: "NGN",
+        metadata: { category, donor_name: donorName },
+        callback: function () {
+          // Do NOT mark the donation successful here — this callback can be
+          // spoofed. The webhook (server-side) is the source of truth.
+          setMessage(
+            "Thank you! Your gift is being confirmed. God bless you."
+          );
+          setAmount("");
+          setDonorName("");
+          setBusy(false);
+        },
+        onClose: function () {
+          setBusy(false);
+        },
+      });
+
+      handler.openIframe();
+    } catch (err: any) {
+      setError(err?.message ?? "Something went wrong. Please try again.");
+      setBusy(false);
+    }
   }
 
   return (
@@ -106,11 +135,19 @@ export default function GiveButton() {
         required
       />
 
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {message && <p className="text-sm text-green-700">{message}</p>}
+
       <button
         type="submit"
-        className="bg-amber-600 text-white rounded px-4 py-2 font-medium"
+        disabled={busy}
+        className="rounded px-4 py-2.5 font-semibold disabled:opacity-60"
+        style={{
+          backgroundColor: churchConfig.theme.secondaryColor,
+          color: "#15213F",
+        }}
       >
-        Give ₦{amount || "0"}
+        {busy ? "Please wait…" : `Give ₦${amount || "0"}`}
       </button>
     </form>
   );
