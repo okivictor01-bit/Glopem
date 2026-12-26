@@ -49,6 +49,9 @@ export default function GiveButton() {
       return;
     }
 
+    // Optional: sends every payment to the Paystack split group (SPL_...).
+    const splitCode = process.env.NEXT_PUBLIC_PAYSTACK_SPLIT_CODE;
+
     setBusy(true);
     try {
       await loadPaystackScript();
@@ -74,13 +77,12 @@ export default function GiveButton() {
         amount: amountKobo,
         ref: reference,
         currency: "NGN",
+        ...(splitCode ? { split_code: splitCode } : {}),
         metadata: { category, donor_name: donorName },
         callback: function () {
           // Do NOT mark the donation successful here — this callback can be
           // spoofed. The webhook (server-side) is the source of truth.
-          setMessage(
-            "Thank you! Your gift is being confirmed. God bless you."
-          );
+          setMessage("Thank you! Your gift is being confirmed. God bless you.");
           setAmount("");
           setDonorName("");
           setBusy(false);
