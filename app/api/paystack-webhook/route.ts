@@ -1,19 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
-// Cloudflare Pages requires dynamic routes to run on the Edge Runtime,
-// which does NOT support Node's built-in "crypto" module — only the
-// standard Web Crypto API (crypto.subtle). The signature check below
-// uses Web Crypto so this works correctly on Cloudflare.
+// Cloudflare Pages needs the Edge Runtime, which has no Node "crypto".
+// The signature check uses Web Crypto (crypto.subtle) instead.
 export const runtime = "edge";
 
 // Paystack sends events (e.g. charge.success) to this endpoint.
-// Configure this URL in your Paystack dashboard:
-//   https://yourdomain.com/api/paystack-webhook
-//
-// Security: NEVER trust this payload without verifying the signature below.
-// The frontend "callback" in GiveButton.tsx is NOT sufficient on its own —
-// it can be spoofed by anyone. This route is the actual source of truth.
+// Dashboard URL: https://glopem.org/api/paystack-webhook
+// NEVER trust this payload without verifying the signature below.
 
 async function verifySignature(rawBody: string, signature: string | null, secret: string) {
   if (!signature) return false;
@@ -40,44 +34,69 @@ async function verifySignature(rawBody: string, signature: string | null, secret
 }
 
 export async function POST(req: NextRequest) {
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (!secret) {
+    return NextResponse.json({ error: "Server not configured" }, { status: 500 });
+  }
+
   const rawBody = await req.text();
   const signature = req.headers.get("x-paystack-signature");
 
-  const isValid = await verifySignature(
-    rawBody,
-    signature,
-    process.env.PAYSTACK_SECRET_KEY!
-  );
-
-  if (!isValid) {
+  if (!(await verifySignature(rawBody, signature, secret))) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
   const event = JSON.parse(rawBody);
 
   if (event.event === "charge.success") {
-    const reference = event.data.reference;
+    const reference: string | undefined = event.data?.reference;
+    if (!reference) return NextResponse.json({ received: true });
 
-    // Double-check with Paystack's verify endpoint as a second safeguard
-    // (defends against a compromised secret or a replayed payload).
-    const verifyRes = await fetch(
-      `https://api.paystack.co/transaction/verify/${reference}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-        },
+    // Second safeguard: ask Paystack directly. All values we store come from
+    // this verified response, never from the browser.
+    let verified: any;
+    try {
+      const verifyRes = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        { headers: { Authorization: `Bearer ${secret}` } }
+      );
+      if (!verifyRes.ok) {
+        return NextResponse.json({ error: "Verify failed" }, { status: 500 });
       }
-    );
-    const verifyData = await verifyRes.json();
+      verified = (await verifyRes.json()).data;
+    } catch {
+      // Network problem: return an error so Paystack retries later.
+      return NextResponse.json({ error: "Verify unreachable" }, { status: 500 });
+    }
 
-    if (verifyData.data?.status === "success") {
-      await supabaseAdmin
-        .from("donations")
-        .update({ status: "success" })
-        .eq("paystack_reference", reference);
+    const { data: existing } = await supabaseAdmin
+      .from("donations")
+      .select("paystack_reference")
+      .eq("paystack_reference", reference)
+      .maybeSingle();
 
-      // Optional: trigger an email receipt here via Resend/SendGrid/etc.
-    } else {
+    if (verified?.status === "success" && verified?.currency === "NGN") {
+      const paidAmount = Number(verified.amount) / 100;
+
+      if (existing) {
+        const { error } = await supabaseAdmin
+          .from("donations")
+          .update({ status: "success", amount: paidAmount })
+          .eq("paystack_reference", reference);
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      } else {
+        // The browser never saved a pending row: create the record here.
+        const { error } = await supabaseAdmin.from("donations").insert({
+          donor_name: verified.metadata?.donor_name || null,
+          donor_email: verified.customer?.email ?? null,
+          category: verified.metadata?.category ?? "Offering",
+          amount: paidAmount,
+          paystack_reference: reference,
+          status: "success",
+        });
+        if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      }
+    } else if (existing && verified?.status && verified.status !== "success") {
       await supabaseAdmin
         .from("donations")
         .update({ status: "failed" })
@@ -85,6 +104,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Always respond 200 quickly so Paystack doesn't retry unnecessarily.
+  // Respond 200 so Paystack doesn't retry unnecessarily.
   return NextResponse.json({ received: true });
 }
